@@ -1,0 +1,9 @@
+# Copy to .dev.vars for `npm run dev` (that file is not committed).
+# DEV=1 also lets a store served from http://localhost or http://127.0.0.1 call the service.
+DEV=1
+SESSION_KEY=any-long-random-text-for-local-use
+VOTER_KEY=another-long-random-text-for-local-use
+GH_CLIENT_ID=
+GH_CLIENT_SECRET=
+ORCID_CLIENT_ID=
+ORCID_CLIENT_SECRET=

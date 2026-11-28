@@ -1,0 +1,19 @@
+{
+  "name": "pointillviz-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ratings and ORCID links for the PointillViz Tool Store: one Cloudflare Worker and its D1 database.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
+    "dev": "wrangler dev",
+    "check": "wrangler deploy --dry-run --outdir dist"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.169.0"
+  }
+}

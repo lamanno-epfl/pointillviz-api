@@ -1,0 +1,22 @@
+# pointillviz-api: the Worker and its D1 database.
+
+name = "pointillviz-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pointillviz"
+# The deploy workflow finds the database by its name and writes its id here.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Not secret: who may call the service, and the two sign-in apps' public ids.
+# The secrets (GH_CLIENT_SECRET, ORCID_CLIENT_SECRET, SESSION_KEY, VOTER_KEY) are set
+# by the deploy workflow and are never written in this repository.
+[vars]
+ALLOWED_ORIGINS = "https://store.pointillviz.com"
+GH_CLIENT_ID = "Ov23liuaZboqptOBPUvw"
+ORCID_CLIENT_ID = "APP-2FKSQ85S31DCUK9R"

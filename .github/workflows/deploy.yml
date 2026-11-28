@@ -1,0 +1,90 @@
+name: Deploy
+
+# Every push and pull request is tested. A push to main, or a manual run on main, then
+# deploys: scripts/deploy.mjs finds or creates the D1 database, applies the migrations
+# and deploys the Worker with its secrets.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   an API token made from "Edit Cloudflare Workers", with D1 Edit added
+#   CLOUDFLARE_ACCOUNT_ID  the account the Worker lives in
+#   GH_CLIENT_SECRET       the client secret of the GitHub OAuth app
+#   ORCID_CLIENT_SECRET    the client secret of the ORCID API client
+# Without the first two nothing is deployed, and the run says so. Without one of the
+# last two, that sign-in answers "not configured" until the secret is added.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          REQUIRE_WORKERD: "1"
+      - name: Build the bundle
+        run: npm run check
+        env:
+          WRANGLER_SEND_METRICS: "false"
+
+  deploy:
+    name: Deploy
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check that the Cloudflare secrets are set
+        id: cloudflare
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set: nothing was deployed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy
+        if: steps.cloudflare.outputs.ready == 'true'
+        # The end of a failed deploy's output is repeated as an error annotation, and a
+        # deploy's /health line as a notice, so the run's summary says what happened.
+        run: |
+          set -o pipefail
+          if node scripts/deploy.mjs 2>&1 | tee "$RUNNER_TEMP/deploy.log"; then
+            health="$(grep -- '/health -> ' "$RUNNER_TEMP/deploy.log" | tail -n 1 || true)"
+            [ -z "$health" ] || echo "::notice title=Deployed::$health"
+          else
+            tail -n 30 "$RUNNER_TEMP/deploy.log" | sed -e 's/\x1b\[[0-9;]*m//g' -e 's/%/%25/g' -e 's/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }' \
+              | { printf '::error title=Deploy failed::'; cat; echo; }
+            exit 1
+          fi
+        env:
+          GH_CLIENT_SECRET: ${{ secrets.GH_CLIENT_SECRET }}
+          ORCID_CLIENT_SECRET: ${{ secrets.ORCID_CLIENT_SECRET }}
+          NO_COLOR: "1"
