@@ -51,7 +51,7 @@ export function createMock() {
 
       if (origin === HOSTS.registry) {
         if (mock.registryStatus !== 200) return { status: mock.registryStatus, body: { message: "unavailable" } };
-        return { status: 200, body: { schema: 3, tools: mock.tools.map((id) => ({ id })) } };
+        return { status: 200, body: { tools: mock.tools.map((id) => ({ id })) } };
       }
 
       if (origin === HOSTS.github && method === "POST" && pathname === "/login/oauth/access_token") {
